@@ -194,12 +194,38 @@ function thinkingConfigFor(model) {
   return /^gemini-2\.5-flash(-lite)?$/i.test(model) ? { thinkingBudget: 0 } : null;
 }
 
-function requestReply(ai, model, prompt, timeout) {
+/**
+ * Builds the Gemini `contents` payload for the current prompt and optional
+ * chronological prior turns. With no prior turns the existing single-prompt
+ * string form is kept; otherwise prior turns become user/model content pairs
+ * followed by the current user prompt. The system instruction stays separate.
+ *
+ * @param {string} prompt
+ * @param {Array<{ prompt: string, reply: string }>} [priorTurns]
+ * @returns {string | Array<{ role: 'user' | 'model', parts: Array<{ text: string }> }>}
+ */
+export function buildGeminiContents(prompt, priorTurns = []) {
+  const turns = Array.isArray(priorTurns) ? priorTurns : [];
+
+  if (turns.length === 0) {
+    return prompt;
+  }
+
+  return [
+    ...turns.flatMap((turn) => [
+      { role: 'user', parts: [{ text: turn.prompt }] },
+      { role: 'model', parts: [{ text: turn.reply }] },
+    ]),
+    { role: 'user', parts: [{ text: prompt }] },
+  ];
+}
+
+function requestReply(ai, model, contents, timeout) {
   const thinkingConfig = thinkingConfigFor(model);
 
   return ai.models.generateContent({
     model,
-    contents: prompt,
+    contents,
     config: {
       systemInstruction: SYSTEM_INSTRUCTION,
       ...(thinkingConfig ? { thinkingConfig } : {}),
@@ -225,12 +251,14 @@ function requestReply(ai, model, prompt, timeout) {
  * other model will accept them either.
  *
  * @param {string} prompt
+ * @param {Array<{ prompt: string, reply: string }>} [priorTurns] Chronological, already-capped prior turns.
  * @returns {Promise<string>}
  */
-export async function generateReply(prompt) {
+export async function generateReply(prompt, priorTurns = []) {
   const ai = getGeminiClient();
   const deadline = Date.now() + TOTAL_BUDGET_MS;
   const unavailableModels = new Set();
+  const contents = buildGeminiContents(prompt, priorTurns);
   let lastError = null;
 
   for (let round = 0; round <= MAX_RETRIES; round += 1) {
@@ -251,7 +279,7 @@ export async function generateReply(prompt) {
       const startedAt = Date.now();
 
       try {
-        const response = await requestReply(ai, model, prompt, timeout);
+        const response = await requestReply(ai, model, contents, timeout);
 
         if (model !== GEMINI_MODEL) {
           console.info(

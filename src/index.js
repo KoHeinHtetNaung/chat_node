@@ -15,6 +15,13 @@ const server = app.listen(PORT, () => {
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
-    server.close(() => process.exit(0));
+    server.close(() => {
+      try {
+        app.locals.closeDatabase?.();
+      } catch (error) {
+        console.error('[db] Failed to close history database:', error?.message ?? error);
+      }
+      process.exit(0);
+    });
   });
 }

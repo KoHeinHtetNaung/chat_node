@@ -12,3 +12,9 @@ build/
 .env
 
 .env
+
+# Local SQLite chat history database and sidecar files
+data/
+*.db
+*.db-wal
+*.db-shm

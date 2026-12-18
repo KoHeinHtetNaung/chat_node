@@ -1,8 +1,17 @@
 import { Router } from 'express';
-import { chat } from '../controllers/aiController.js';
+import { createChatHandler } from '../controllers/aiController.js';
+import { createHistoryController } from '../controllers/historyController.js';
 
-const router = Router();
+export function createAiRouter({ generateReply, historyRepository }) {
+  const router = Router();
+  const chat = createChatHandler({ generateReply, historyRepository });
+  const history = createHistoryController(historyRepository);
 
-router.post('/chat', chat);
+  router.post('/chat', chat);
+  router.get('/conversations', history.listConversations);
+  router.get('/conversations/:id', history.getConversation);
+  router.delete('/conversations', history.clearHistory);
+  router.delete('/conversations/:id', history.deleteConversation);
 
-export default router;
+  return router;
+}

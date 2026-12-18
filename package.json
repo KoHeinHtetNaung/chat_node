@@ -11,7 +11,7 @@
   },
   "keywords": [],
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13.0"
   },
   "dependencies": {
     "@google/genai": "^3.4.0",
